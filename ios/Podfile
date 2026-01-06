@@ -1,16 +1,21 @@
 # Resolve react_native_pods.rb with node to allow for hoisting
-require Pod::Executable.execute_command('node', ['-p',
-  'require.resolve(
-    "react-native/scripts/react_native_pods.rb",
-    {paths: [process.argv[1]]},
-  )', __dir__]).strip
+require Pod::Executable.execute_command(
+  'node',
+  ['-p',
+   'require.resolve(
+      "react-native/scripts/react_native_pods.rb",
+      { paths: [process.argv[1]] },
+    )',
+   __dir__
+  ]
+).strip
 
 platform :ios, min_ios_version_supported
 prepare_react_native_project!
 
 linkage = ENV['USE_FRAMEWORKS']
-if linkage != nil
-  Pod::UI.puts "Configuring Pod with #{linkage}ally linked Frameworks".green
+if linkage
+  Pod::UI.puts "Configuring Pods with #{linkage}ally linked Frameworks".green
   use_frameworks! :linkage => linkage.to_sym
 end
 
@@ -19,16 +24,28 @@ target 'DemoZustand' do
 
   use_react_native!(
     :path => config[:reactNativePath],
-    # An absolute path to your application root.
     :app_path => "#{Pod::Config.instance.installation_root}/.."
   )
 
   post_install do |installer|
+    # ===== React Native default fix =====
     react_native_post_install(
       installer,
       config[:reactNativePath],
-      :mac_catalyst_enabled => false,
-      # :ccache_enabled => true
+      :mac_catalyst_enabled => false
     )
+
+    # ===== 🔥 Xcode 16.4 glog workaround =====
+    installer.pods_project.targets.each do |target|
+      next unless target.name == 'glog'
+
+      target.build_phases.each do |phase|
+        next unless phase.respond_to?(:shell_script)
+        next unless phase.shell_script
+
+        # Remove new clang flag causing failure
+        phase.shell_script.gsub!('--is-lightweight', '')
+      end
+    end
   end
 end
