@@ -1,5 +1,5 @@
 import { apiService } from './api';
-import { User, ApiResponse, PaginatedResponse } from '../types';
+import { User, ApiResponse } from '../types';
 
 export const userService = {
   getUsers: async (): Promise<User[]> => {
